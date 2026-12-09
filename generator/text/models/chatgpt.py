@@ -19,14 +19,19 @@ def is_contains_chinese(strs):
             return True
     return False
 class ChatGPTModel(object):
-    def __init__(self,cfg,
-                 organization,
-                 api_key,
-                 ) -> None:
+    def __init__(self, cfg, organization=None, api_key=None, complete=None):
         self.cfg = cfg
-        openai.organization = organization
-        openai.api_key = api_key
-        # ch_prompt = ''
+        self.complete = complete or self._legacy_completion
+        if complete is None:
+            openai.organization = organization
+            openai.api_key = api_key
+
+    def _legacy_completion(self, prompt):
+        response = openai.Completion.create(
+            model="text-davinci-003", prompt=prompt, max_tokens=400, stream=False, echo=False
+        )
+        return response.choices[0].text
+
     def run(self, input_text):
         contain_ch = False
         if is_contains_chinese(input_text):
@@ -35,13 +40,7 @@ class ChatGPTModel(object):
         else:
             prompt = "Please use {} as the content to generate a 50-word short video copy".format(input_text)
         
-        response = openai.Completion.create(
-        model="text-davinci-003",
-        prompt=prompt,
-        max_tokens=400,
-        stream=False,
-        echo=False,)
-        text = response.choices[0].text
+        text = self.complete(prompt)
         logger.info("chatgpt response: {}".format(text))
         text = text.replace('\n','')
         
@@ -75,13 +74,7 @@ class ChatGPTModel(object):
     
     def _translate(self,text):
         prompt = "将以下句子翻译成英文:\n\n" + text +'\n\n1'
-        response = openai.Completion.create(
-        model="text-davinci-003",
-        prompt=prompt,
-        max_tokens=400,
-        stream=False,
-        echo=False,)
-        out_text = response.choices[0].text
+        out_text = self.complete(prompt)
         logger.info('_translate out_text: {}'.format(out_text))
 
         out_text = out_text.replace('\n','').replace('. ','')
@@ -89,39 +82,7 @@ class ChatGPTModel(object):
         return out_text
 
 
-class URL2TextChatGPTModel(object):
-    
-    def __init__(self,cfg,
-                 organization,
-                 api_key,
-                 ) -> None:
-        self.cfg = cfg
-        openai.organization = organization
-        openai.api_key = api_key
-    
-    def _ask(self,question):
-        response = openai.Completion.create(
-        model="text-davinci-003",
-        prompt=question,
-        max_tokens=400,
-        stream=False,
-        echo=False,)
-        return response.choices[0].text
-
-    def _translate(self,text):
-        prompt = "将以下句子翻译成英文:\n\n" + text +'\n\n1'
-        response = openai.Completion.create(
-        model="text-davinci-003",
-        prompt=prompt,
-        max_tokens=400,
-        stream=False,
-        echo=False,)
-        out_text = response.choices[0].text
-        logger.info('_translate out_text: {}'.format(out_text))
-
-        out_text = out_text.replace('\n','').replace('. ','')
-        
-        return out_text
+class URL2TextChatGPTModel(ChatGPTModel):
     def run(self, url):
         texts = get_paragraph_texts(url)
         logger.info('url out texts: {}'.format(texts))
@@ -133,7 +94,7 @@ class URL2TextChatGPTModel(object):
             # info = {}
             if len(s) >= 100:
                 prompt = "请将以下内容：{}\n 摘要出30字的短视频文案".format(s)
-                response_text = self._ask(prompt)
+                response_text = self.complete(prompt)
                 logger.info('response_text: {}'.format(response_text))
                 out_texts.append(response_text)
                 
@@ -145,7 +106,7 @@ class URL2TextChatGPTModel(object):
         logger.info('tmp out_texts: {}'.format(out_texts))
         prompt = '请根据一下内容{}\n，生成一个100字左右的不含英文的短视频文案'.format(out_texts)
         
-        final_text = self._ask(prompt)
+        final_text = self.complete(prompt)
         logger.info('final_text: {}'.format(final_text))
         
         sentences = re.split("[,|，|！|.|?|!|。]",final_text)

@@ -203,6 +203,8 @@ pip3 install torch torchvision torchaudio
 
 2）下载数据索引和meta信息[data.tar](https://pan.quark.cn/s/19fa46ceb2cb),并解压到 data/index 目录下，
 
+MiniMax M4 也可以生成文案。在文生视频的 YAML 中将 `video_editor.text_gen.type` 设为 `MiniMaxTextModel`，在 URL 转视频的 YAML 中设为 `URL2TextMiniMaxModel`。清除示例 `api_key` 后，通过环境变量 `MINIMAX_API_KEY` 提供密钥。默认使用国际站，中国站可设置 `MINIMAX_BASE_URL=https://api.minimaxi.com/v1`。
+
 3）执行脚本。注意：下面的${cfg_file}指的是是上面列表中的配置文件的路径，不同配置文件会运行不同的模式。例如：将下面${cfg_file}更改成configs/text2video/image_by_retrieval_text_by_chatgpt_zh.yaml
 ```
 # Text to video 
